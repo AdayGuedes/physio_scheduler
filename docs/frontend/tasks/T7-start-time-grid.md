@@ -56,3 +56,18 @@ Contracts: `contracts/student_new_appointment.md`, `start_time` field ("A 30-min
 - A physio can still move an appointment off the grid. The free-times list and the availability checks already
   handle any confirmed appointment, so a student cannot book over it.
 - T5 needs no change: the form only offers times from T2, which are always on the grid.
+
+## Implementation notes
+
+- Added `check_start_time(start_time)` in `app/availability.py`. It uses `CLINIC_FIRST_START_TIME`,
+  `CLINIC_LAST_START_TIME` and `APPOINTMENT_DURATION`, and expects a naive datetime.
+- `create_appointment` in `app/appointments.py` calls it right after `validate_availability_request` and before
+  the "must start in the future" check, so the overflow check and the datetime and timezone checks still run
+  first and no lock or availability query runs for an off-grid start. The error message is built from the
+  clinic constants: "Choose a start time between 08:00 and 18:00, on the hour or half hour."
+- Updated the `start_time` row and the business-hours sentence in `docs/student_appointments.md`.
+- In `tests/test_student.py`, `test_overlapping_start_within_the_30_minute_window_conflicts` now inserts the
+  first appointment directly (09:45 or 10:15) and posts 10:00. Added tests for on-grid and off-grid starts with a
+  chosen physio and with "Any physio", for the rejection before any lock, and for `check_start_time`.
+- The full test suite passes: 599 passed and 1 xfailed. Format check, lint and `flask db check` pass.
+- No later task depends on a new route, field or constant from T7.

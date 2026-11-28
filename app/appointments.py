@@ -7,7 +7,10 @@ from sqlalchemy.orm import selectinload
 
 from app.availability import (
     APPOINTMENT_DURATION,
+    CLINIC_FIRST_START_TIME,
+    CLINIC_LAST_START_TIME,
     check_availability,
+    check_start_time,
     validate_availability_request,
 )
 from app.extensions import db
@@ -100,6 +103,12 @@ def create_appointment(client_id, physio_id, start_time, reason, resources):
         except OverflowError:
             raise BookingValidationError("Enter a valid start date and time.") from None
         validate_availability_request(start_time, end_time, resources)
+        if not check_start_time(start_time):
+            raise BookingValidationError(
+                "Choose a start time between "
+                f"{CLINIC_FIRST_START_TIME:%H:%M} and {CLINIC_LAST_START_TIME:%H:%M}, "
+                "on the hour or half hour."
+            )
         if start_time <= datetime.now():  # noqa: DTZ005 (DB uses local naive times)
             raise BookingValidationError("Appointments must start in the future.")
         if not isinstance(reason, str) or not reason.strip():

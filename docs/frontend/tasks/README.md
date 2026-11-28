@@ -11,7 +11,7 @@ Before implementing a task, read `../decisions.md` and the contracts it lists.
 | T4 | Optional physio and physio assignment | T1 | Done |
 | T5 | Booking page and booking JavaScript | T2, T3, T4 | Done |
 | T6 | Student appointment list and cancel | — | Done |
-| T7 | Enforce the start-time grid on booking | T4 | Pending |
+| T7 | Enforce the start-time grid on booking | T4 | Done |
 
 ## Order
 
