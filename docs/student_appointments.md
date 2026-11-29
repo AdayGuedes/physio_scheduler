@@ -21,8 +21,8 @@ Submit URL-encoded form data, rather than JSON:
 
 | Field | Example | Validation |
 |---|---|---|
-| `physio_id` | `3` | Positive integer; existing user with role `physio` |
-| `start_time` | `2035-01-15T10:00` | Future timezone-naive datetime |
+| `physio_id` | `3` | Blank for any available physio, or a positive integer for an existing user with role `physio` |
+| `start_time` | `2035-01-15T10:00` | Future timezone-naive datetime on the clinic grid: every 30 minutes from 08:00 to 18:00 inclusive, with zero seconds |
 | `reason` | `Knee treatment` | 1 to 500 characters after trimming surrounding spaces |
 | `resource_<id>` | `resource_1=1` | Positive integer quantity; blank or `0` means not selected |
 | `csrf_token` | Signed token from the rendered page | Required for both POST routes |
@@ -31,8 +31,9 @@ Resources are optional. Unknown resources, invalid quantities and repeated resou
 fields are rejected. Submitted `client_id`, `status` and `physio_notes` cannot override
 server-controlled values. The form has no `end_time` field: the backend computes
 `end_time = start_time + APPOINTMENT_DURATION`, a fixed 30 minutes defined once in
-`app/appointments.py`. A submitted `end_time` is ignored. Business hours remain
-unconfirmed in the shared naming document; this task does not invent those rules.
+`app/appointments.py`. A submitted `end_time` is ignored. A `start_time` outside the
+clinic grid is rejected with 400 before any lock or availability query, using
+`check_start_time()` from `app/availability.py`. The last start, 18:00, ends at 18:30.
 
 Successful POSTs return 303 to the personal list. Invalid booking data returns 400,
 unavailable slots or equipment return 409, and an unknown or another client's

@@ -24,7 +24,11 @@ from app.appointments import (
     create_appointment,
 )
 from app.auth import auth
-from app.availability import check_availability, get_free_start_times
+from app.availability import (
+    check_availability,
+    check_start_time,
+    get_free_start_times,
+)
 from app.extensions import db, login_manager
 from app.models import Appointment, AppointmentResource, Resource, User
 from app.student import student
@@ -567,17 +571,105 @@ def test_back_to_back_bookings_with_the_same_physio_do_not_conflict(
     ]
 
 
-@pytest.mark.parametrize("second_start", ["2035-01-15T09:45", "2035-01-15T10:15"])
+@pytest.mark.parametrize(
+    "first_start", [datetime(2035, 1, 15, 9, 45), datetime(2035, 1, 15, 10, 15)]
+)
 def test_overlapping_start_within_the_30_minute_window_conflicts(
-    student_app, people, second_start
+    student_app, people, first_start
 ):
-    client = _login(student_app, people[0][0])
+    ids, _ = people
+    db.session.add(
+        Appointment(
+            client_id=ids[1],
+            physio_id=ids[2],
+            start_time=first_start,
+            end_time=first_start + APPOINTMENT_DURATION,
+            reason="Visit",
+            status="confirmed",
+        )
+    )
+    db.session.commit()
     data = _form(people)
     data.pop(f"resource_{people[1]}")
-    assert client.post("/student/appointments", data=data).status_code == 303
-    data["start_time"] = second_start
-    assert client.post("/student/appointments", data=data).status_code == 409
+    assert (
+        _login(student_app, ids[0]).post("/student/appointments", data=data).status_code
+        == 409
+    )
     assert len(db.session.scalars(db.select(Appointment)).all()) == 1
+
+
+OFF_GRID_MESSAGE = (
+    "Choose a start time between 08:00 and 18:00, on the hour or half hour."
+)
+
+
+@pytest.mark.parametrize("physio", ["chosen", "any"])
+@pytest.mark.parametrize("start", ["08:00", "10:30", "18:00"])
+def test_on_grid_start_is_booked(student_app, people, physio, start):
+    data = _form(people)
+    data["start_time"] = f"2035-01-15T{start}"
+    if physio == "any":
+        data["physio_id"] = ""
+    response = _login(student_app, people[0][0]).post(
+        "/student/appointments", data=data
+    )
+    assert response.status_code == 303
+    appointment = db.session.scalar(db.select(Appointment))
+    assert appointment.start_time == datetime.fromisoformat(data["start_time"])
+    assert appointment.end_time == appointment.start_time + APPOINTMENT_DURATION
+
+
+@pytest.mark.parametrize("physio", ["chosen", "any"])
+@pytest.mark.parametrize("start", ["07:30", "18:30", "10:15", "10:00:30", "03:00"])
+def test_off_grid_start_is_rejected_and_not_saved(student_app, people, physio, start):
+    data = _form(people)
+    data["start_time"] = f"2035-01-15T{start}"
+    if physio == "any":
+        data["physio_id"] = ""
+    response = _login(student_app, people[0][0]).post(
+        "/student/appointments", data=data
+    )
+    assert response.status_code == 400
+    assert OFF_GRID_MESSAGE in response.text
+    assert db.session.scalar(db.select(Appointment)) is None
+    assert db.session.scalar(db.select(AppointmentResource)) is None
+
+
+def test_booking_service_rejects_off_grid_start_before_any_lock(
+    student_app, people, monkeypatch
+):
+    def fail_lock(*args, **kwargs):
+        raise AssertionError("lock_booking must not run for an off-grid start")
+
+    monkeypatch.setattr("app.appointments.lock_booking", fail_lock)
+    ids, _ = people
+    with pytest.raises(BookingValidationError) as error:
+        create_appointment(ids[0], ids[2], datetime(2035, 1, 15, 10, 15), "Visit", {})
+    assert str(error.value) == OFF_GRID_MESSAGE
+
+
+@pytest.mark.parametrize(
+    "start,expected",
+    [
+        (datetime(2035, 1, 15, 8), True),
+        (datetime(2035, 1, 15, 10, 30), True),
+        (datetime(2035, 1, 15, 18), True),
+        (datetime(2035, 1, 15, 7, 30), False),
+        (datetime(2035, 1, 15, 18, 30), False),
+        (datetime(2035, 1, 15, 10, 15), False),
+        (datetime(2035, 1, 15, 10, 0, 30), False),
+        (datetime(2035, 1, 15, 10, 0, 0, 1), False),
+        (datetime(2035, 1, 15, 3), False),
+    ],
+)
+def test_check_start_time_accepts_only_the_clinic_grid(start, expected):
+    assert check_start_time(start) is expected
+
+
+def test_every_free_start_time_is_on_the_clinic_grid(student_app, people):
+    start_times = get_free_start_times(datetime(2035, 1, 15).date())
+    assert len(start_times) == 21
+    assert all(check_start_time(start_time) for start_time in start_times)
 
 
 def test_create_without_equipment(student_app, people):

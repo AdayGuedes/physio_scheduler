@@ -53,6 +53,14 @@ def get_free_start_times(date, physio_id=None):
     return free_times
 
 
+def check_start_time(start_time):
+    first_start_time = datetime.combine(start_time.date(), CLINIC_FIRST_START_TIME)
+    last_start_time = datetime.combine(start_time.date(), CLINIC_LAST_START_TIME)
+    return first_start_time <= start_time <= last_start_time and (
+        start_time - first_start_time
+    ) % APPOINTMENT_DURATION == timedelta(0)
+
+
 class AvailabilityValidationError(ValueError):
     """Expected invalid scheduling input, distinct from programming errors."""
 

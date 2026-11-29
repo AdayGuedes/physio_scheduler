@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - [NO-REF] Replace the Avocoding plugin block in CLAUDE.md with project rules and disable it here
 - [PS-29] Fix student appointments at 30 minutes and compute the end time in the backend
 - [PS-32] Allow student bookings without choosing a physiotherapist
+- [NO-REF] Reject student bookings that start outside the clinic 30-minute grid
 
 ### Security
 
