@@ -21,7 +21,7 @@ Submit URL-encoded form data, rather than JSON:
 
 | Field | Example | Validation |
 |---|---|---|
-| `physio_id` | `3` | Positive integer; existing user with role `physio` |
+| `physio_id` | `3` | Blank for any available physio, or a positive integer for an existing user with role `physio` |
 | `start_time` | `2035-01-15T10:00` | Future timezone-naive datetime on the clinic grid: every 30 minutes from 08:00 to 18:00 inclusive, with zero seconds |
 | `reason` | `Knee treatment` | 1 to 500 characters after trimming surrounding spaces |
 | `resource_<id>` | `resource_1=1` | Positive integer quantity; blank or `0` means not selected |

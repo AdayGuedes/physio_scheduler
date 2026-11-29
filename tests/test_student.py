@@ -646,7 +646,6 @@ def test_booking_service_rejects_off_grid_start_before_any_lock(
     with pytest.raises(BookingValidationError) as error:
         create_appointment(ids[0], ids[2], datetime(2035, 1, 15, 10, 15), "Visit", {})
     assert str(error.value) == OFF_GRID_MESSAGE
-    assert "physio" not in str(error.value).lower()
 
 
 @pytest.mark.parametrize(
@@ -665,6 +664,12 @@ def test_booking_service_rejects_off_grid_start_before_any_lock(
 )
 def test_check_start_time_accepts_only_the_clinic_grid(start, expected):
     assert check_start_time(start) is expected
+
+
+def test_every_free_start_time_is_on_the_clinic_grid(student_app, people):
+    start_times = get_free_start_times(datetime(2035, 1, 15).date())
+    assert len(start_times) == 21
+    assert all(check_start_time(start_time) for start_time in start_times)
 
 
 def test_create_without_equipment(student_app, people):
